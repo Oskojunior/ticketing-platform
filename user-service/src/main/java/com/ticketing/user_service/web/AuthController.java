@@ -27,4 +27,9 @@ public class AuthController {
 		return UserResponse.from(authService.register(request.email(), request.password(), request.roleOrDefault()));
 	}
 
+	@PostMapping("/login")
+	public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+		return TokenResponse.from(authService.login(request.email(), request.password()));
+	}
+
 }
