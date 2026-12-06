@@ -74,7 +74,6 @@ class LoginTest {
 
 		assertThat(wrongPassword).hasStatus(HttpStatus.UNAUTHORIZED).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
 		assertThat(unknownEmail).hasStatus(HttpStatus.UNAUTHORIZED);
-		// Identical bodies: an attacker cannot tell which emails have accounts
 		assertThat(wrongPassword.getResponse().getContentAsString(StandardCharsets.UTF_8))
 				.isEqualTo(unknownEmail.getResponse().getContentAsString(StandardCharsets.UTF_8));
 	}
@@ -86,7 +85,6 @@ class LoginTest {
 				.exchange();
 	}
 
-	/** Verifies the signature the same way the gateway will. */
 	private Jwt verify(String token) {
 		var key = new SecretKeySpec(jwtProperties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
 		return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build().decode(token);

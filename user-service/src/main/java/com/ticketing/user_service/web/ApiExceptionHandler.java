@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.ticketing.user_service.application.EmailAlreadyTakenException;
 import com.ticketing.user_service.application.InvalidCredentialsException;
 
-/** Maps application exceptions to RFC 9457 ProblemDetail responses. */
 @RestControllerAdvice
 class ApiExceptionHandler {
 

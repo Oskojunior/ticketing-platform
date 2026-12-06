@@ -13,7 +13,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import com.ticketing.user_service.TestcontainersConfiguration;
 
-/** Runs against real Postgres with the real Flyway migrations. */
 @DataJpaTest
 @Import(TestcontainersConfiguration.class)
 class UserRepositoryTest {

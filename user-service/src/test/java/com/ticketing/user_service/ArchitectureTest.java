@@ -10,10 +10,6 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/**
- * Architecture rules checked on every build. If someone breaks the layering,
- * the build fails instead of the rule silently eroding.
- */
 @AnalyzeClasses(packages = "com.ticketing.user_service", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
@@ -26,7 +22,7 @@ class ArchitectureTest {
 			.layer("Domain").definedBy("..domain..")
 			.whereLayer("Web").mayNotBeAccessedByAnyLayer()
 			.whereLayer("Application").mayOnlyBeAccessedByLayers("Web")
-			// Web uses Security only for the IssuedToken value returned by login
+			// Web -> Security only for the IssuedToken returned by login
 			.whereLayer("Security").mayOnlyBeAccessedByLayers("Application", "Web")
 			.whereLayer("Domain").mayOnlyBeAccessedByLayers("Web", "Application", "Security");
 

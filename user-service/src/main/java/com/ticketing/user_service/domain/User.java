@@ -32,11 +32,9 @@ public class User {
 	private Instant createdAt;
 
 	protected User() {
-		// for JPA
 	}
 
 	public User(String email, String passwordHash, Role role, Instant createdAt) {
-		// ID generated in the application: known before the INSERT, no DB round trip needed
 		this.id = UUID.randomUUID();
 		this.email = normalizeEmail(email);
 		this.passwordHash = passwordHash;

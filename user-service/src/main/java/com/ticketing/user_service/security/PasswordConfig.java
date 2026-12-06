@@ -10,8 +10,6 @@ public class PasswordConfig {
 
 	@Bean
 	PasswordEncoder passwordEncoder() {
-		// BCrypt with the default cost factor 10 (2^10 rounds, roughly 50-100 ms per hash).
-		// Slow on purpose: makes brute-forcing leaked hashes expensive.
 		return new BCryptPasswordEncoder();
 	}
 

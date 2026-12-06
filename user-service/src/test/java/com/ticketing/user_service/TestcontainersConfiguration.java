@@ -6,10 +6,6 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/**
- * Starts a throwaway Postgres in Docker for tests. @ServiceConnection makes Spring Boot
- * point the datasource at it, overriding spring.datasource.* from application.properties.
- */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

@@ -21,7 +21,6 @@ public class AuthService {
 	private final PasswordEncoder passwordEncoder;
 	private final TokenIssuer tokenIssuer;
 	private final Clock clock;
-	/** Hash checked when the email is unknown, so both failure paths take the same time. */
 	private final String dummyHash;
 
 	public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenIssuer tokenIssuer, Clock clock) {
@@ -36,8 +35,7 @@ public class AuthService {
 	public IssuedToken login(String email, String rawPassword) {
 		User user = users.findByEmail(User.normalizeEmail(email)).orElse(null);
 		if (user == null) {
-			// Do the expensive BCrypt check anyway: otherwise "unknown email" answers much faster
-			// than "wrong password", and response times reveal which emails have accounts.
+			// Same BCrypt cost as a real check, so response time does not reveal unknown emails
 			passwordEncoder.matches(rawPassword, dummyHash);
 			throw new InvalidCredentialsException();
 		}
@@ -49,17 +47,15 @@ public class AuthService {
 
 	@Transactional
 	public User register(String email, String rawPassword, Role role) {
-		// Friendly early check. Not a guarantee: two concurrent requests can both pass it.
+		// Not race-safe on its own: the UNIQUE constraint caught below is the real guarantee
 		if (users.existsByEmail(User.normalizeEmail(email))) {
 			throw new EmailAlreadyTakenException();
 		}
 		User user = new User(email, passwordEncoder.encode(rawPassword), role, Instant.now(clock));
 		try {
-			// flush now, so a unique-constraint violation surfaces here and not at commit time
 			return users.saveAndFlush(user);
 		}
 		catch (DataIntegrityViolationException e) {
-			// The real guarantee: the UNIQUE constraint on users.email
 			throw new EmailAlreadyTakenException();
 		}
 	}

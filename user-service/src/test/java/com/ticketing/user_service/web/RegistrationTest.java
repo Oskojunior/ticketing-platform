@@ -55,7 +55,7 @@ class RegistrationTest {
 
 	@Test
 	void rejectsDuplicateEmailIgnoringCase() {
-		// MockMvcTester builds requests lazily: exchange() actually sends this one
+		// MockMvcTester requests are lazy: exchange() sends this one
 		register("""
 				{"email": "anna@example.com", "password": "secret-password"}""").exchange();
 

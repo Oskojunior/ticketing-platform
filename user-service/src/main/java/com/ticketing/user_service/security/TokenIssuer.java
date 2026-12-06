@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import com.ticketing.user_service.domain.User;
 
-/** Issues signed access tokens (JWT, HS256). */
 @Component
 public class TokenIssuer {
 
