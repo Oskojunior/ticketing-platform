@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface TicketTypeRepository extends JpaRepository<TicketType, UUID> {
@@ -12,5 +13,9 @@ public interface TicketTypeRepository extends JpaRepository<TicketType, UUID> {
 
 	@Query("select count(t) > 0 from TicketType t where t.eventId = :eventId and t.available < t.totalQuantity")
 	boolean anySoldForEvent(UUID eventId);
+
+	@Modifying
+	@Query("delete from TicketType t where t.id = :id and t.available = t.totalQuantity")
+	int deleteIfNothingSold(UUID id);
 
 }

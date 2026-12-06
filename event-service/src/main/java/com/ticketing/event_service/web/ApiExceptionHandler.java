@@ -2,17 +2,49 @@ package com.ticketing.event_service.web;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.ticketing.event_service.application.DuplicateTicketTypeException;
 import com.ticketing.event_service.application.EventNotFoundException;
+import com.ticketing.event_service.application.NotEventOwnerException;
+import com.ticketing.event_service.application.TicketTypeNotFoundException;
+import com.ticketing.event_service.application.TicketsAlreadySoldException;
+import com.ticketing.event_service.application.VersionConflictException;
 
 @RestControllerAdvice
 class ApiExceptionHandler {
 
-	@ExceptionHandler(EventNotFoundException.class)
-	ProblemDetail eventNotFound(EventNotFoundException e) {
-		return problem(HttpStatus.NOT_FOUND, "Event not found", e.getMessage());
+	@ExceptionHandler({ EventNotFoundException.class, TicketTypeNotFoundException.class })
+	ProblemDetail notFound(RuntimeException e) {
+		return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
+	}
+
+	@ExceptionHandler(UnauthenticatedException.class)
+	ProblemDetail unauthenticated(UnauthenticatedException e) {
+		return problem(HttpStatus.UNAUTHORIZED, "Unauthenticated", e.getMessage());
+	}
+
+	@ExceptionHandler({ ForbiddenException.class, NotEventOwnerException.class })
+	ProblemDetail forbidden(RuntimeException e) {
+		return problem(HttpStatus.FORBIDDEN, "Forbidden", e.getMessage());
+	}
+
+	@ExceptionHandler(VersionConflictException.class)
+	ProblemDetail versionConflict(VersionConflictException e) {
+		return problem(HttpStatus.CONFLICT, "Version conflict", e.getMessage());
+	}
+
+	// Two saves racing between our version check and the commit
+	@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+	ProblemDetail optimisticLock(ObjectOptimisticLockingFailureException e) {
+		return versionConflict(new VersionConflictException());
+	}
+
+	@ExceptionHandler({ TicketsAlreadySoldException.class, DuplicateTicketTypeException.class })
+	ProblemDetail conflict(RuntimeException e) {
+		return problem(HttpStatus.CONFLICT, "Conflict", e.getMessage());
 	}
 
 	private static ProblemDetail problem(HttpStatus status, String title, String detail) {
