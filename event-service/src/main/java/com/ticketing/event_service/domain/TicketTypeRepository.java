@@ -18,4 +18,13 @@ public interface TicketTypeRepository extends JpaRepository<TicketType, UUID> {
 	@Query("delete from TicketType t where t.id = :id and t.available = t.totalQuantity")
 	int deleteIfNothingSold(UUID id);
 
+	// One statement: the row lock makes check-and-decrement atomic, no read-modify-write race
+	@Modifying
+	@Query("update TicketType t set t.available = t.available - :quantity where t.id = :id and t.available >= :quantity")
+	int reserveStock(UUID id, int quantity);
+
+	@Modifying
+	@Query("update TicketType t set t.available = t.available + :quantity where t.id = :id")
+	int returnStock(UUID id, int quantity);
+
 }
