@@ -1,0 +1,16 @@
+package com.ticketing.gateway.security;
+
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("security.jwt")
+public record JwtProperties(String secret, String issuer) {
+
+	public JwtProperties {
+		if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+			throw new IllegalArgumentException("security.jwt.secret must be at least 32 bytes long");
+		}
+	}
+
+}
