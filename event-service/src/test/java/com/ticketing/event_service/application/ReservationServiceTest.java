@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -22,11 +23,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ticketing.event_service.TestcontainersConfiguration;
 import com.ticketing.event_service.domain.Event;
 import com.ticketing.event_service.domain.EventRepository;
 import com.ticketing.event_service.domain.ReservationItem;
+import com.ticketing.event_service.domain.ReservationRepository;
 import com.ticketing.event_service.domain.ReservationStatus;
 import com.ticketing.event_service.domain.TicketType;
 import com.ticketing.event_service.domain.TicketTypeRepository;
@@ -37,6 +40,9 @@ class ReservationServiceTest {
 
 	@Autowired
 	private ReservationService service;
+
+	@Autowired
+	private ReservationRepository reservations;
 
 	@Autowired
 	private EventRepository events;
@@ -188,6 +194,71 @@ class ReservationServiceTest {
 		assertThat(available(ticketTypeId)).isEqualTo(10);
 	}
 
+	@Test
+	void expiredHoldReturnsStock() {
+		UUID ticketTypeId = ticketType(10);
+		UUID reservationId = reserve(ticketTypeId, 4);
+
+		assertThat(service.releaseExpired(Instant.now().plus(5, ChronoUnit.MINUTES))).isZero();
+		assertThat(available(ticketTypeId)).isEqualTo(6);
+
+		assertThat(service.releaseExpired(Instant.now().plus(11, ChronoUnit.MINUTES))).isEqualTo(1);
+		assertThat(available(ticketTypeId)).isEqualTo(10);
+		assertThat(service.get(reservationId).getStatus()).isEqualTo(ReservationStatus.RELEASED);
+		assertThatThrownBy(() -> service.confirm(reservationId)).isInstanceOf(ReservationNotHeldException.class);
+	}
+
+	@Test
+	void confirmedHoldIsNeverExpired() {
+		UUID ticketTypeId = ticketType(10);
+		UUID reservationId = reserve(ticketTypeId, 4);
+		service.confirm(reservationId);
+
+		assertThat(service.releaseExpired(Instant.now().plus(1, ChronoUnit.HOURS))).isZero();
+		assertThat(available(ticketTypeId)).isEqualTo(6);
+	}
+
+	@Test
+	@Transactional
+	void holdPastExpiryCannotBeConfirmedEvenBeforeTheJobRuns() {
+		UUID reservationId = reserve(ticketType(10), 1);
+
+		assertThat(reservations.confirmIfHeld(reservationId, Instant.now().plus(11, ChronoUnit.MINUTES))).isZero();
+	}
+
+	@Test
+	void confirmAndExpireRaceHasExactlyOneWinner() throws Exception {
+		UUID ticketTypeId = ticketType(100);
+		Instant afterExpiry = Instant.now().plus(1, ChronoUnit.HOURS);
+		int rounds = 30;
+		int confirmedRounds = 0;
+
+		for (int round = 0; round < rounds; round++) {
+			UUID reservationId = reserve(ticketTypeId, 1);
+
+			List<Boolean> won = runConcurrently(List.of(
+					() -> {
+						try {
+							service.confirm(reservationId);
+							return true;
+						}
+						catch (ReservationNotHeldException e) {
+							return false;
+						}
+					},
+					() -> service.expire(reservationId, afterExpiry)));
+
+			assertThat(won).as("round %d", round).containsOnlyOnce(true);
+			ReservationStatus expected = won.get(0) ? ReservationStatus.CONFIRMED : ReservationStatus.RELEASED;
+			assertThat(service.get(reservationId).getStatus()).isEqualTo(expected);
+			if (won.get(0)) {
+				confirmedRounds++;
+			}
+		}
+
+		assertThat(available(ticketTypeId)).isEqualTo(100 - confirmedRounds);
+	}
+
 	private UUID reserve(UUID ticketTypeId, int quantity) {
 		UUID reservationId = UUID.randomUUID();
 		service.reserve(reservationId, UUID.randomUUID(), List.of(new ReservationItem(ticketTypeId, quantity)));
@@ -198,10 +269,14 @@ class ReservationServiceTest {
 
 	// All tasks wait on one latch, so they hit the database at the same moment
 	private static <T> List<T> runConcurrently(int threads, Callable<T> task) throws InterruptedException, ExecutionException {
+		return runConcurrently(Collections.nCopies(threads, task));
+	}
+
+	private static <T> List<T> runConcurrently(List<Callable<T>> tasks) throws InterruptedException, ExecutionException {
 		CountDownLatch start = new CountDownLatch(1);
 		try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
 			List<Future<T>> futures = new ArrayList<>();
-			for (int i = 0; i < threads; i++) {
+			for (Callable<T> task : tasks) {
 				futures.add(executor.submit(() -> {
 					start.await();
 					return task.call();

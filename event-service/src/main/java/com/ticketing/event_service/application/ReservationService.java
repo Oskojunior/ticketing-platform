@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,6 +24,8 @@ import com.ticketing.event_service.domain.TicketTypeRepository;
 
 @Service
 public class ReservationService {
+
+	private static final int EXPIRY_BATCH_SIZE = 100;
 
 	private final ReservationRepository reservations;
 	private final TicketTypeRepository ticketTypes;
@@ -105,6 +108,34 @@ public class ReservationService {
 			if (reservations.releaseIfActive(id) == 1) {
 				returnStock(reservation);
 			}
+		});
+	}
+
+	// Each hold gets its own short transaction, so one failure does not undo the whole batch
+	public int releaseExpired(Instant now) {
+		int released = 0;
+		List<UUID> batch;
+		do {
+			batch = reservations.findExpiredHeldIds(now, Limit.of(EXPIRY_BATCH_SIZE));
+			for (UUID id : batch) {
+				if (expire(id, now)) {
+					released++;
+				}
+			}
+		}
+		while (batch.size() == EXPIRY_BATCH_SIZE);
+		return released;
+	}
+
+	// Races with confirm: both are conditional updates on the same row, so exactly one of them matches
+	public boolean expire(UUID id, Instant now) {
+		return tx.execute(status -> {
+			Reservation reservation = get(id);
+			if (reservations.expireIfHeld(id, now) == 0) {
+				return false;
+			}
+			returnStock(reservation);
+			return true;
 		});
 	}
 
