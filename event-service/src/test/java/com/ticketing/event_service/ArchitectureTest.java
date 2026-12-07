@@ -19,9 +19,17 @@ class ArchitectureTest {
 			.layer("Web").definedBy("..web..")
 			.layer("Application").definedBy("..application..")
 			.layer("Domain").definedBy("..domain..")
+			.layer("Security").definedBy("..security..")
 			.whereLayer("Web").mayNotBeAccessedByAnyLayer()
 			.whereLayer("Application").mayOnlyBeAccessedByLayers("Web")
-			.whereLayer("Domain").mayOnlyBeAccessedByLayers("Web", "Application");
+			.whereLayer("Domain").mayOnlyBeAccessedByLayers("Web", "Application")
+			.whereLayer("Security").mayOnlyBeAccessedByLayers("Web");
+
+	@ArchTest
+	static final ArchRule applicationLayerDoesNotDependOnSpringSecurity = noClasses()
+			.that().resideInAPackage("..application..")
+			.should().dependOnClassesThat().resideInAPackage("org.springframework.security..")
+			.because("services take plain user ids, so they stay testable without a security context");
 
 	@ArchTest
 	static final ArchRule controllersDoNotUseRepositories = noClasses()

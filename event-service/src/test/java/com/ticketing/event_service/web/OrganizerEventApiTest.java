@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import com.jayway.jsonpath.JsonPath;
 import com.ticketing.event_service.TestcontainersConfiguration;
 import com.ticketing.event_service.domain.EventRepository;
+import com.ticketing.event_service.security.GatewayHeadersAuthenticationFilter;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -63,8 +64,19 @@ class OrganizerEventApiTest {
 	}
 
 	@Test
+	void invalidIdentityHeadersAre401() {
+		assertThat(as("not-a-uuid", "ORGANIZER", mvc.post().uri("/events")).content(eventJson("Concert")))
+				.hasStatus(HttpStatus.UNAUTHORIZED)
+				.hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(as(ORGANIZER.toString(), "ADMIN", mvc.post().uri("/events")).content(eventJson("Concert")))
+				.hasStatus(HttpStatus.UNAUTHORIZED);
+	}
+
+	@Test
 	void regularUserCannotCreateEvents() {
-		assertThat(createEvent(UUID.randomUUID(), "USER")).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(createEvent(UUID.randomUUID(), "USER"))
+				.hasStatus(HttpStatus.FORBIDDEN)
+				.hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
 	}
 
 	@Test
@@ -144,8 +156,12 @@ class OrganizerEventApiTest {
 	}
 
 	private MockMvcTester.MockMvcRequestBuilder as(UUID userId, String role, MockMvcTester.MockMvcRequestBuilder request) {
-		return request.header(CurrentUser.ID_HEADER, userId.toString())
-				.header(CurrentUser.ROLE_HEADER, role)
+		return as(userId.toString(), role, request);
+	}
+
+	private MockMvcTester.MockMvcRequestBuilder as(String userId, String role, MockMvcTester.MockMvcRequestBuilder request) {
+		return request.header(GatewayHeadersAuthenticationFilter.USER_ID_HEADER, userId)
+				.header(GatewayHeadersAuthenticationFilter.USER_ROLE_HEADER, role)
 				.contentType(MediaType.APPLICATION_JSON);
 	}
 

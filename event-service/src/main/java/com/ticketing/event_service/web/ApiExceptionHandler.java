@@ -3,6 +3,8 @@ package com.ticketing.event_service.web;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -21,13 +23,18 @@ class ApiExceptionHandler {
 		return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
 	}
 
-	@ExceptionHandler(UnauthenticatedException.class)
-	ProblemDetail unauthenticated(UnauthenticatedException e) {
-		return problem(HttpStatus.UNAUTHORIZED, "Unauthenticated", e.getMessage());
+	@ExceptionHandler(AuthenticationException.class)
+	ProblemDetail unauthenticated(AuthenticationException e) {
+		return problem(HttpStatus.UNAUTHORIZED, "Unauthenticated", "Missing or invalid user identity");
 	}
 
-	@ExceptionHandler({ ForbiddenException.class, NotEventOwnerException.class })
-	ProblemDetail forbidden(RuntimeException e) {
+	@ExceptionHandler(AccessDeniedException.class)
+	ProblemDetail accessDenied(AccessDeniedException e) {
+		return problem(HttpStatus.FORBIDDEN, "Forbidden", "You are not allowed to do this");
+	}
+
+	@ExceptionHandler(NotEventOwnerException.class)
+	ProblemDetail notOwner(NotEventOwnerException e) {
 		return problem(HttpStatus.FORBIDDEN, "Forbidden", e.getMessage());
 	}
 

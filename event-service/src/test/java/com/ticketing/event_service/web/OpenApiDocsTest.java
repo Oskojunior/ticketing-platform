@@ -20,14 +20,16 @@ class OpenApiDocsTest {
 	private MockMvcTester mvc;
 
 	@Test
-	void apiDocsDescribeEndpointsWithoutExposingCurrentUser() {
+	void apiDocsDescribeEndpointsAndIdentityHeaders() {
 		var docs = mvc.get().uri("/v3/api-docs").exchange();
 
 		assertThat(docs).hasStatusOk()
 				.bodyJson()
 				.hasPathSatisfying("$.paths['/events'].get", p -> assertThat(p).isNotNull())
-				.hasPathSatisfying("$.paths['/events/{id}'].put", p -> assertThat(p).isNotNull());
-		assertThat(docs).bodyText().doesNotContain("CurrentUser");
+				.hasPathSatisfying("$.paths['/events/{id}'].put.security[0].userId", s -> assertThat(s).isNotNull())
+				.hasPathSatisfying("$.paths['/events/{id}'].put.security[0].userRole", s -> assertThat(s).isNotNull())
+				.doesNotHavePath("$.paths['/events'].get.security");
+		assertThat(docs).bodyText().doesNotContain("AuthenticatedUser");
 	}
 
 }
