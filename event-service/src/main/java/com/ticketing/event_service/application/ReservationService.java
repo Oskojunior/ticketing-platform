@@ -80,6 +80,41 @@ public class ReservationService {
 		});
 	}
 
+	public Reservation get(UUID id) {
+		return reservations.findById(id).orElseThrow(() -> new ReservationNotFoundException(id));
+	}
+
+	public Reservation confirm(UUID id) {
+		return tx.execute(status -> {
+			if (reservations.confirmIfHeld(id, Instant.now(clock)) == 0) {
+				Reservation current = get(id);
+				switch (current.getStatus()) {
+					case CONFIRMED -> { } // repeated confirm, same answer
+					case RELEASED -> throw new ReservationNotHeldException(id, "was released");
+					case HELD -> throw new ReservationNotHeldException(id, "has expired");
+				}
+			}
+			return get(id);
+		});
+	}
+
+	// Idempotent: only the call that flips the status returns the stock
+	public void release(UUID id) {
+		tx.executeWithoutResult(status -> {
+			Reservation reservation = get(id);
+			if (reservations.releaseIfActive(id) == 1) {
+				returnStock(reservation);
+			}
+		});
+	}
+
+	private void returnStock(Reservation reservation) {
+		// Sorted in Java, not by the database: Postgres orders UUIDs differently than UUID.compareTo
+		for (ReservationItem item : Reservation.sortedByTicketType(reservation.getItems())) {
+			ticketTypes.returnStock(item.ticketTypeId(), item.quantity());
+		}
+	}
+
 	private static ReservationResult replay(Reservation existing, List<ReservationItem> items) {
 		if (!existing.hasSameItemsAs(items)) {
 			throw new ReservationIdConflictException(existing.getId());

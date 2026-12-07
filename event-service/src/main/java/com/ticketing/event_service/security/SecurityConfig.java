@@ -32,6 +32,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/events", "/events/**").permitAll()
 						.requestMatchers("/hello", "/actuator/health/**", "/error").permitAll()
+						// Service-to-service only: the gateway does not route /internal, so we rely on the internal network
+						.requestMatchers("/internal/**").permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.anyRequest().authenticated())
 				// 401/403 rendered by ApiExceptionHandler, so they are ProblemDetail like every other error

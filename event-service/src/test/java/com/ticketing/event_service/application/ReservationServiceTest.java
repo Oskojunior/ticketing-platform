@@ -27,6 +27,7 @@ import com.ticketing.event_service.TestcontainersConfiguration;
 import com.ticketing.event_service.domain.Event;
 import com.ticketing.event_service.domain.EventRepository;
 import com.ticketing.event_service.domain.ReservationItem;
+import com.ticketing.event_service.domain.ReservationStatus;
 import com.ticketing.event_service.domain.TicketType;
 import com.ticketing.event_service.domain.TicketTypeRepository;
 
@@ -142,6 +143,55 @@ class ReservationServiceTest {
 		assertThatThrownBy(() -> service.reserve(UUID.randomUUID(), UUID.randomUUID(),
 				List.of(new ReservationItem(ticketTypeId, 1), new ReservationItem(ticketTypeId, 1))))
 				.isInstanceOf(InvalidReservationException.class);
+	}
+
+	@Test
+	void confirmIsIdempotent() {
+		UUID reservationId = reserve(ticketType(10), 2);
+
+		assertThat(service.confirm(reservationId).getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+		assertThat(service.confirm(reservationId).getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+	}
+
+	@Test
+	void releaseReturnsStockOnlyOnce() {
+		UUID ticketTypeId = ticketType(10);
+		UUID reservationId = reserve(ticketTypeId, 4);
+
+		service.release(reservationId);
+		service.release(reservationId);
+
+		assertThat(available(ticketTypeId)).isEqualTo(10);
+		assertThat(service.get(reservationId).getStatus()).isEqualTo(ReservationStatus.RELEASED);
+	}
+
+	@Test
+	void releasedReservationCannotBeConfirmed() {
+		UUID ticketTypeId = ticketType(10);
+		UUID reservationId = reserve(ticketTypeId, 1);
+		service.release(reservationId);
+
+		assertThatThrownBy(() -> service.confirm(reservationId))
+				.isInstanceOf(ReservationNotHeldException.class)
+				.hasMessageContaining("released");
+		assertThat(available(ticketTypeId)).isEqualTo(10);
+	}
+
+	@Test
+	void releasingAConfirmedReservationReturnsStock() {
+		UUID ticketTypeId = ticketType(10);
+		UUID reservationId = reserve(ticketTypeId, 3);
+		service.confirm(reservationId);
+
+		service.release(reservationId);
+
+		assertThat(available(ticketTypeId)).isEqualTo(10);
+	}
+
+	private UUID reserve(UUID ticketTypeId, int quantity) {
+		UUID reservationId = UUID.randomUUID();
+		service.reserve(reservationId, UUID.randomUUID(), List.of(new ReservationItem(ticketTypeId, quantity)));
+		return reservationId;
 	}
 
 	private enum Outcome { RESERVED, SOLD_OUT }

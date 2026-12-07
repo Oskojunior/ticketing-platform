@@ -31,8 +31,8 @@ class OpenApiConfig {
 	@Bean
 	OpenApiCustomizer identityHeadersOnWriteOperations() {
 		var bothHeaders = new SecurityRequirement().addList(USER_ID_SCHEME).addList(USER_ROLE_SCHEME);
-		return openApi -> openApi.getPaths().values().forEach(path -> path.readOperationsMap().forEach((method, operation) -> {
-			if (method != PathItem.HttpMethod.GET) {
+		return openApi -> openApi.getPaths().forEach((url, path) -> path.readOperationsMap().forEach((method, operation) -> {
+			if (method != PathItem.HttpMethod.GET && !url.startsWith("/internal/")) {
 				operation.addSecurityItem(bothHeaders);
 			}
 		}));
